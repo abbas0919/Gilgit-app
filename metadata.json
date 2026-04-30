@@ -1,0 +1,6 @@
+{
+  "name": "GB Pulse - Gilgit Baltistan Alert App",
+  "description": "A real-time situational awareness and alert application for the people of Gilgit Baltistan. Get live updates on road closures (KKH, Jaglot-Skardu Road), weather alerts, and regional news.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": []
+}

@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Role-based Access
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserRole() == 'admin';
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Validation Helpers
+    function isValidAlert(data) {
+      return data.keys().hasAll(['title', 'content', 'category', 'severity', 'location', 'timestamp', 'authorId'])
+        && data.keys().size() >= 7 // Allow optional coords, videoUrl, aiInsights
+        && data.title is string && data.title.size() <= 200
+        && data.content is string && data.content.size() <= 2000
+        && data.category in ['Road', 'Weather', 'Protest', 'General', 'Emergency']
+        && data.severity in ['Low', 'Medium', 'High', 'Critical']
+        && data.location is string && data.location.size() <= 100
+        && (!data.keys().contains('videoUrl') || (data.videoUrl is string && data.videoUrl.size() <= 500))
+        && (!data.keys().contains('aiInsights') || (data.aiInsights is string && data.aiInsights.size() <= 2000))
+        && data.authorId == request.auth.uid;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().size() <= 6
+        && data.email is string && data.email.size() <= 200
+        && data.role in ['user', 'admin'];
+    }
+
+    // 1. User Profiles
+    match /users/{userId} {
+      allow get: if request.auth != null; 
+      allow list: if false; 
+      allow create: if isSignedIn() && isOwner(userId) && isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isOwner(userId) 
+                       && (
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['displayName']) && incoming().role == existing().role)
+                         ||
+                         (request.auth.token.email == 'malik034851@gmail.com' && request.auth.token.email_verified == true && incoming().role == 'admin')
+                       );
+      allow delete: if false;
+    }
+
+    // 2. Alerts
+    match /alerts/{alertId} {
+      allow get: if true; // Public read
+      allow list: if true; // Public read
+      allow create: if isAdmin() && isValidAlert(incoming()) && isValidId(alertId);
+      allow update: if isAdmin() && isValidAlert(incoming()) 
+                       && incoming().authorId == existing().authorId; // Only same admin can update or any admin?
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "entities": {
+    "Alert": {
+      "title": "Alert",
+      "description": "A situational alert for the GB region",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Short headline" },
+        "content": { "type": "string", "description": "Detailed information" },
+        "category": { "type": "string", "enum": ["Road", "Weather", "Protest", "General", "Emergency"] },
+        "severity": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "location": { "type": "string", "description": "Area name (e.g. Gilgit, Skardu, Hunza)" },
+        "videoUrl": { "type": "string", "description": "Link to YouTube, Twitter/X, or direct video" },
+        "aiInsights": { "type": "string", "description": "AI-generated summary or context" },
+        "coordinates": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "authorId": { "type": "string" },
+        "authorEmail": { "type": "string" }
+      },
+      "required": ["title", "content", "category", "severity", "location", "timestamp", "authorId"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User metadata and roles",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/alerts/{alertId}": {
+      "schema": "Alert",
+      "description": "Global alerts collection"
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles"
+    }
+  }
+}
